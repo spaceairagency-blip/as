@@ -2,127 +2,225 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="referrer" content="no-referrer-when-downgrade">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Google Login & QR Generator</title>
-    
-    <script src="https://accounts.google.com/gsi/client" async defer></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>SheetChat Pro | 2026</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
-        body { font-family: 'Segoe UI', sans-serif; margin: 0; background-color: #f0f2f5; display: flex; flex-direction: column; align-items: center; }
-        
-        nav { 
-            background: #fff; width: 100%; padding: 10px 20px; display: flex; 
-            justify-content: space-between; align-items: center; 
-            box-shadow: 0 2px 5px rgba(0,0,0,0.1); box-sizing: border-box;
+        :root { 
+            --p: #6366f1; --bg: #0f172a; --c: #1e293b; --online: #22c55e; 
+            --link: #60a5fa; --mention: #fbbf24; --hash: #a5b4fc; --rec: #ef4444; 
         }
-
-        #user-profile { display: none; align-items: center; gap: 10px; }
-        #profile-pic { width: 40px; height: 40px; border-radius: 50%; border: 2px solid #4285F4; }
-
-        #qr-section { 
-            display: none; background: white; margin-top: 50px; padding: 30px; 
-            border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); 
-            text-align: center; max-width: 400px; width: 90%;
-        }
-
-        input { padding: 12px; width: 85%; margin-bottom: 20px; border: 1px solid #ddd; border-radius: 8px; font-size: 1rem; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); color: white; margin: 0; display: flex; justify-content: center; height: 100dvh; overflow: hidden; }
+        .app { width: 100%; max-width: 450px; background: var(--c); display: flex; flex-direction: column; height: 100%; position: relative; box-shadow: 0 0 50px rgba(0,0,0,0.5); }
         
-        .btn { border: none; padding: 12px 20px; border-radius: 8px; cursor: pointer; font-weight: bold; margin: 5px; transition: 0.2s; }
-        .gen-btn { background: #4285F4; color: white; }
-        .dl-btn { background: #34A853; color: white; display: none; } /* Hidden until QR generated */
-        .btn:hover { opacity: 0.9; }
+        /* Header */
+        .hdr { padding: 12px 15px; background: rgba(15, 23, 42, 0.8); backdrop-filter: blur(10px); border-bottom: 1px solid rgba(255,255,255,0.1); display: flex; align-items: center; justify-content: space-between; z-index: 10; }
+        .hdr-info { flex: 1; text-align: center; }
+        .hdr h1 { font-size: 0.9rem; margin: 0; text-transform: uppercase; letter-spacing: 1.5px; color: var(--p); }
+        .online-bar { font-size: 0.65rem; color: var(--online); margin-top: 3px; display: flex; justify-content: center; align-items: center; gap: 5px; opacity: 0.8; }
+        .dot { width: 6px; height: 6px; background: var(--online); border-radius: 50%; box-shadow: 0 0 8px var(--online); }
+        .logout-btn { background: #334155; color: white; border: none; cursor: pointer; width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; transition: 0.2s; }
+        .logout-btn:hover { background: var(--rec); }
 
-        #qrcode { margin-top: 25px; display: flex; justify-content: center; }
-        #qrcode canvas, #qrcode img { border: 10px solid white; box-shadow: 0 0 5px rgba(0,0,0,0.1); }
+        /* Chat Area */
+        #box { flex: 1; overflow-y: auto; padding: 20px 15px; display: flex; flex-direction: column; gap: 18px; scroll-behavior: smooth; }
+        .msg-wrapper { display: flex; gap: 10px; max-width: 88%; animation: fadeIn 0.3s ease; }
+        .sent-wrapper { align-self: flex-end; flex-direction: row-reverse; }
+        .received-wrapper { align-self: flex-start; }
+        
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .pfp { width: 38px; height: 38px; border-radius: 12px; background: #0f172a; flex-shrink: 0; border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 4px 10px rgba(0,0,0,0.3); }
+        
+        .msg { padding: 10px 14px; border-radius: 18px; font-size: 0.95rem; line-height: 1.4; word-wrap: break-word; position: relative; box-shadow: 0 2px 5px rgba(0,0,0,0.2); }
+        .sent { background: var(--p); color: white; border-top-right-radius: 2px; }
+        .received { background: #334155; color: #e2e8f0; border-top-left-radius: 2px; }
+        
+        .msg-hdr { display: flex; justify-content: space-between; align-items: center; gap: 15px; margin-bottom: 4px; }
+        .u { font-size: 0.7rem; opacity: 0.7; font-weight: 700; text-transform: lowercase; }
+        
+        .copy-btn { background: none; border: none; color: white; padding: 2px; cursor: pointer; font-size: 0.75rem; opacity: 0.5; transition: 0.2s; }
+        .copy-btn:hover { opacity: 1; color: var(--hash); }
+
+        #toast { position: fixed; bottom: 85px; left: 50%; transform: translateX(-50%); background: #1e293b; color: white; padding: 10px 20px; border-radius: 30px; font-size: 0.85rem; z-index: 1000; display: none; border: 1px solid var(--p); box-shadow: 0 10px 20px rgba(0,0,0,0.4); }
+
+        audio { height: 35px; width: 180px; margin-top: 8px; filter: invert(1); border-radius: 20px; }
+
+        /* File UI */
+        .file-box { background: rgba(0,0,0,0.2); padding: 8px; border-radius: 10px; margin-top: 5px; display: flex; align-items: center; gap: 10px; border: 1px solid rgba(255,255,255,0.1); }
+        .file-box a { color: var(--link); text-decoration: none; font-size: 0.8rem; font-weight: bold; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 140px; }
+
+        /* Input Area */
+        .input-area { padding: 12px; background: #0f172a; display: flex; gap: 8px; align-items: center; border-top: 1px solid rgba(255,255,255,0.05); }
+        input[type="text"] { flex: 1; padding: 10px 15px; border-radius: 12px; border: 1px solid #334155; background: #1e293b; color: white; outline: none; font-size: 15px; }
+        .btn-round { background: #334155; border: none; width: 40px; height: 40px; border-radius: 10px; color: white; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 1rem; transition: 0.2s; flex-shrink: 0; }
+        #sendBtn { background: var(--p); }
+        .rec-active { background: var(--rec) !important; animation: pulse 1s infinite; border-radius: 50%; }
+        @keyframes pulse { 0% { box-shadow: 0 0 0 0px rgba(239, 68, 68, 0.7); } 100% { box-shadow: 0 0 0 12px rgba(239, 68, 68, 0); } }
+
+        /* Login */
+        #log { position: fixed; inset: 0; background: var(--bg); z-index: 999; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; }
+        #log input { width: 280px; padding: 15px; border-radius: 12px; border: 1px solid #334155; background: #1e293b; color: white; }
+        .join-btn { width: 280px; padding: 15px; border-radius: 12px; background: var(--p); color: white; font-weight: bold; border: none; cursor: pointer; }
     </style>
 </head>
 <body>
 
-    <nav>
-        <div style="font-weight:bold; color:#4285F4; font-size: 1.2rem;">QR Master</div>
-        
-        <div id="login-container">
-            <div id="g_id_onload"
-                 data-client_id="226374557186-k2edq0125cmulrnkh2kb8fquanp9shvj.apps.googleusercontent.com"
-                 data-callback="handleCredentialResponse"
-                 data-auto_prompt="false">
+    <div id="log">
+        <i class="fas fa-ghost" style="font-size: 3rem; color: var(--p);"></i>
+        <h2 style="margin: 0;">SHEETCHAT <span style="color:var(--p)">PRO</span></h2>
+        <input type="text" id="user" placeholder="Enter username..." autocomplete="off">
+        <button onclick="join()" class="join-btn">ENTER NETWORK</button>
+    </div>
+
+    <div id="toast">Copied to clipboard!</div>
+
+    <div class="app">
+        <div class="hdr">
+            <button class="logout-btn" onclick="logout()"><i class="fas fa-power-off"></i></button>
+            <div class="hdr-info">
+                <h1>Global Network</h1>
+                <div class="online-bar"><div class="dot"></div> <span id="online-count">Connecting...</span></div>
             </div>
-            <div class="g_id_signin" data-type="standard"></div>
+            <div style="width: 32px"></div> 
         </div>
-
-        <div id="user-profile">
-            <span id="user-name" style="font-weight: 500;"></span>
-            <img id="profile-pic" src="" alt="User" referrerpolicy="no-referrer">
-            <button onclick="location.reload()" style="cursor:pointer; border:none; background:none; color:#ea4335; font-size:12px;">Sign Out</button>
-        </div>
-    </nav>
-
-    <div id="qr-section">
-        <h2>QR Generator</h2>
-        <input type="text" id="qr-input" placeholder="Paste link or text here...">
-        <br>
-        <button class="btn gen-btn" onclick="generateQR()">Generate QR</button>
-        <button id="download-btn" class="btn dl-btn" onclick="downloadQR()">Download PNG</button>
         
-        <div id="qrcode"></div>
+        <div id="box"></div>
+
+        <div class="input-area">
+            <button id="voiceBtn" class="btn-round" title="Voice"><i class="fas fa-microphone"></i></button>
+            
+            <button class="btn-round" onclick="document.getElementById('fileIn').click()" title="Attach File">
+                <i class="fas fa-paperclip"></i>
+            </button>
+            <input type="file" id="fileIn" style="display:none" onchange="uploadFile(this)">
+
+            <input type="text" id="m" placeholder="Message..." autocomplete="off">
+            <button id="sendBtn" class="btn-round"><i class="fas fa-paper-plane"></i></button>
+        </div>
     </div>
 
     <script>
-        function handleCredentialResponse(response) {
-            const payload = decodeJwtResponse(response.credential);
-            document.getElementById("user-name").innerText = payload.name;
-            document.getElementById("profile-pic").src = payload.picture;
+        const URL = "https://script.google.com/macros/s/AKfycbyk581pQkS9o07W9527e8PCcW43Y5-MWncB31iMF_Dd-b5EjXZksqzr4MYD3V123-Mo/exec";
+        let myName = localStorage.getItem('sheetChatName') || "";
+        let lastCount = 0;
+        let mediaRecorder, audioChunks = [];
 
-            document.getElementById("login-container").style.display = "none";
-            document.getElementById("user-profile").style.display = "flex";
-            document.getElementById("qr-section").style.display = "block";
+        window.onload = () => { if(myName) { document.getElementById('log').style.display = 'none'; init(); } };
+
+        function join() {
+            const val = document.getElementById('user').value.trim();
+            if(val) { myName = val; localStorage.setItem('sheetChatName', myName); location.reload(); }
         }
 
-        function generateQR() {
-            const text = document.getElementById("qr-input").value;
-            const container = document.getElementById("qrcode");
+        function logout() { localStorage.removeItem('sheetChatName'); location.reload(); }
+
+        function init() { load(); setInterval(load, 3000); setInterval(heartbeat, 10000); heartbeat(); }
+
+        // File Handler
+        function uploadFile(el) {
+            const file = el.files[0];
+            if(!file) return;
+            if(file.size > 40000) return alert("File too large (Max 40KB for Sheets storage)");
             
-            if (!text) return alert("Enter some text!");
-
-            container.innerHTML = ""; // Reset
-            new QRCode(container, {
-                text: text,
-                width: 200,
-                height: 200
-            });
-
-            // Show download button after a tiny delay to let the QR render
-            setTimeout(() => {
-                document.getElementById("download-btn").style.display = "inline-block";
-            }, 100);
+            const reader = new FileReader();
+            reader.readAsDataURL(file);
+            reader.onload = () => {
+                postData(`FILE:${file.name}|${reader.result}`);
+                el.value = "";
+            };
         }
 
-        function downloadQR() {
-            const qrImg = document.querySelector("#qrcode img");
-            const qrCanvas = document.querySelector("#qrcode canvas");
-            
-            let imagePath = "";
-            if (qrImg && qrImg.src) {
-                imagePath = qrImg.src;
+        // Voice Handler
+        const vBtn = document.getElementById('voiceBtn');
+        vBtn.onclick = async () => {
+            if (!mediaRecorder || mediaRecorder.state === "inactive") {
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    mediaRecorder = new MediaRecorder(stream);
+                    audioChunks = [];
+                    mediaRecorder.ondataavailable = e => audioChunks.push(e.data);
+                    mediaRecorder.onstop = () => {
+                        const blob = new Blob(audioChunks, { type: 'audio/webm' });
+                        const reader = new FileReader();
+                        reader.readAsDataURL(blob);
+                        reader.onloadend = () => postData(`VC:${reader.result}`);
+                    };
+                    mediaRecorder.start();
+                    vBtn.classList.add('rec-active');
+                    vBtn.innerHTML = '<i class="fas fa-stop"></i>';
+                } catch(e) { alert("Mic access denied"); }
             } else {
-                imagePath = qrCanvas.toDataURL("image/png");
+                mediaRecorder.stop();
+                vBtn.classList.remove('rec-active');
+                vBtn.innerHTML = '<i class="fas fa-microphone"></i>';
+            }
+        };
+
+        async function postData(content) {
+            if(!content.trim()) return;
+            appendUI(myName, content, 'sent');
+            const fd = new FormData();
+            fd.append('name', myName); fd.append('email', 'ChatUser'); fd.append('Massage', content);
+            try { await fetch(URL, { method: 'POST', body: fd }); } catch(e) {}
+        }
+
+        document.getElementById('sendBtn').onclick = () => {
+            const i = document.getElementById('m');
+            if(i.value) { postData(i.value); i.value = ""; }
+        };
+
+        async function load() {
+            try {
+                const res = await fetch(URL);
+                const data = await res.json();
+                const chats = data.filter(r => r[1] === 'ChatUser');
+                if (chats.length !== lastCount) {
+                    const box = document.getElementById('box');
+                    box.innerHTML = "";
+                    chats.forEach(r => appendUI(r[0], r[2], r[0] === myName ? 'sent' : 'received'));
+                    lastCount = chats.length;
+                    box.scrollTop = box.scrollHeight;
+                }
+                const online = [...new Set(data.filter(r => r[1] === 'StatusUpdate').map(r => r[0]))];
+                document.getElementById('online-count').innerText = `${online.length} Active`;
+            } catch (e) {}
+        }
+
+        function appendUI(u, t, type) {
+            const box = document.getElementById('box');
+            const wrap = document.createElement('div');
+            wrap.className = `msg-wrapper ${type}-wrapper`;
+            const pfp = `https://api.dicebear.com/7.x/identicon/svg?seed=${encodeURIComponent(u)}`;
+            
+            let body = "";
+            const isVC = t.startsWith("VC:data:audio");
+            const isFile = t.startsWith("FILE:");
+
+            if (isVC) {
+                body = `<audio controls src="${t.split('VC:')[1]}"></audio>`;
+            } else if (isFile) {
+                const [name, data] = t.replace("FILE:", "").split("|");
+                body = `<div class="file-box"><i class="fas fa-file"></i><a href="${data}" download="${name}">${name}</a></div>`;
+            } else {
+                body = t.replace(/(https?:\/\/[^\s]+)/g, '<a href="$1" target="_blank" style="color:var(--link)">$1</a>');
             }
 
-            const link = document.createElement("a");
-            link.href = imagePath;
-            link.download = "my-qrcode.png";
-            link.click();
+            wrap.innerHTML = `
+                <img src="${pfp}" class="pfp">
+                <div class="msg ${type}">
+                    <div class="msg-hdr"><span class="u">${u}</span></div>
+                    <div class="msg-content">${body}</div>
+                </div>`;
+            box.appendChild(wrap);
+            box.scrollTop = box.scrollHeight;
         }
 
-        function decodeJwtResponse(token) {
-            var base64Url = token.split('.')[1];
-            var base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
-            var jsonPayload = decodeURIComponent(window.atob(base64).split('').map(function(c) {
-                return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
-            }).join(''));
-            return JSON.parse(jsonPayload);
+        async function heartbeat() {
+            if(!myName) return;
+            const fd = new FormData();
+            fd.append('name', myName); fd.append('email', 'StatusUpdate'); fd.append('Massage', 'ping');
+            fetch(URL, { method: 'POST', body: fd }).catch(()=>{});
         }
     </script>
 </body>
